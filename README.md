@@ -4,19 +4,19 @@ Independent Kotlin Multiplatform library consumed by VMOX PLAY through a Gradle 
 
 ## Architecture
 
-- **Separate repository:** the engine source remains in this repository.
-- **Client-side integration:** provider requests are performed by the host app/device; no proprietary media relay server is part of this project.
+- **Separate repository:** engine source remains in this repository.
+- **Client-side integration:** requests originate from the consuming app/device; no proprietary media relay server is included.
 - **Kotlin Multiplatform:** shared API in `commonMain`, Android and JVM targets.
-- **Provider adapters:** each adapter must use documented APIs, permitted feeds, or another access method the provider authorizes.
+- **Provider adapters:** integrations must use documented APIs, permitted feeds, or another access method the provider authorizes.
+- **Network boundary:** the host app supplies a `ProviderHttpTransport`; `SafeProviderClient` enforces HTTPS and an exact hostname allowlist before requests are sent.
+- **Catalog parsing:** `HttpCatalogSource` is reusable infrastructure; each provider supplies its own URL builders and parser.
 - **Playback:** only integrations with an authorized playback interface may implement `PlaybackResolver`.
-
-The library normalizes catalog items, search queries, movie/series details, seasons, episodes, source registration, and authorized playback references.
 
 ## Modules
 
-- `:library` — published multiplatform library.
-- `commonMain` — shared public API and source registry.
-- `commonTest` — shared model validation tests.
+- `:library` — multiplatform library.
+- `commonMain` — shared models, registry, facade, transport contract, request policy, and catalog adapter.
+- `commonTest` — model and request-policy tests.
 
 ## Build
 
@@ -29,7 +29,7 @@ Requires JDK 17 and Gradle 9.3.1 or compatible.
 
 ## JitPack
 
-The repository is configured to publish its Kotlin Multiplatform metadata and Android variant through JitPack. After a version tag is built successfully, the consuming Android project can add the JitPack repository and depend on the published Android artifact. The exact coordinate must be confirmed from the successful JitPack build log before adding it to VMOX PLAY.
+The project contains Maven publication metadata. A version tag and successful JitPack build are still required before the consuming app can rely on a published coordinate. The exact dependency coordinate must be copied from the successful JitPack build result; it must not be guessed.
 
 ## Integration boundaries
 
@@ -37,4 +37,13 @@ Adapters must respect provider terms, copyright, authentication, geographic avai
 
 ## Current status
 
-Core multiplatform API and publication configuration are in place. No external provider adapter has been connected or validated yet.
+- [x] Shared catalog models and validation.
+- [x] Source registry and public library facade.
+- [x] Multiplatform HTTP transport contract.
+- [x] HTTPS and exact-host request policy.
+- [x] Reusable HTTP catalog adapter.
+- [x] Common tests for model and request-policy validation.
+- [ ] Concrete provider adapter using an authorized catalog interface.
+- [ ] Successful GitHub Actions build.
+- [ ] Successful JitPack publication and verified Gradle coordinate.
+- [ ] VMOX PLAY dependency integration.
