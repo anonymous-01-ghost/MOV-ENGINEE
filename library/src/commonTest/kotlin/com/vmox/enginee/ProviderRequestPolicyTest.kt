@@ -32,4 +32,25 @@ class ProviderRequestPolicyTest {
             policy.validate("https://catalog.example.org.attacker.test/api")
         }
     }
+
+    @Test
+    fun rejectsUserInformationInAuthority() {
+        assertFailsWith<IllegalArgumentException> {
+            policy.validate("https://user@catalog.example.org/api")
+        }
+    }
+
+    @Test
+    fun rejectsInvalidPort() {
+        assertFailsWith<IllegalArgumentException> {
+            policy.validate("https://catalog.example.org:not-a-port/api")
+        }
+    }
+
+    @Test
+    fun rejectsBackslashInUrl() {
+        assertFailsWith<IllegalArgumentException> {
+            policy.validate("https://catalog.example.org\\\\@attacker.test/api")
+        }
+    }
 }
