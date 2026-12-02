@@ -8,7 +8,7 @@ Independent Kotlin Multiplatform library consumed by VMOX PLAY through a Gradle 
 - **Client-side integration:** requests originate from the consuming app/device; no proprietary media relay server is included.
 - **Kotlin Multiplatform:** shared API in `commonMain`, Android and JVM targets.
 - **Provider adapters:** integrations must use documented APIs, permitted feeds, or another access method the provider authorizes.
-- **Network boundary:** the host app supplies a `ProviderHttpTransport`; `SafeProviderClient` enforces HTTPS and an exact hostname allowlist before requests are sent.
+- **Network boundary:** the host app supplies a `ProviderHttpTransport`; `SafeProviderClient` enforces HTTPS, an exact hostname allowlist, and valid authority/port syntax before requests are sent. Transport implementations must disable automatic redirects or revalidate every redirect destination.
 - **Catalog parsing:** `HttpCatalogSource` is reusable infrastructure; each provider supplies its own URL builders and parser.
 - **Playback:** only integrations with an authorized playback interface may implement `PlaybackResolver`.
 
@@ -16,7 +16,7 @@ Independent Kotlin Multiplatform library consumed by VMOX PLAY through a Gradle 
 
 - `:library` — multiplatform library.
 - `commonMain` — shared models, registry, facade, transport contract, request policy, and catalog adapter.
-- `commonTest` — model and request-policy tests.
+- `commonTest` — model validation, malformed/unauthorized URL rejection, and HTTP catalog adapter behavior tests.
 
 ## Build
 
@@ -42,7 +42,7 @@ Adapters must respect provider terms, copyright, authentication, geographic avai
 - [x] Multiplatform HTTP transport contract.
 - [x] HTTPS and exact-host request policy.
 - [x] Reusable HTTP catalog adapter.
-- [x] Common tests for model and request-policy validation.
+- [x] Common tests for model validation, request policy, and catalog adapter behavior.
 - [ ] Concrete provider adapter using an authorized catalog interface.
 - [ ] Successful GitHub Actions build.
 - [ ] Successful JitPack publication and verified Gradle coordinate.
