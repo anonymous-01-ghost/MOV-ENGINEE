@@ -3,6 +3,9 @@ package com.vmox.enginee.network
 /**
  * Platform-provided HTTP transport. The Android/JVM host supplies the implementation,
  * so MOV-ENGINEE does not bundle an app-specific networking stack.
+ *
+ * Implementations must not follow redirects automatically. If redirects are needed,
+ * each redirect destination must be revalidated against the same request policy.
  */
 interface ProviderHttpTransport {
     suspend fun get(url: String, headers: Map<String, String> = emptyMap()): ProviderHttpResponse
@@ -29,8 +32,8 @@ class ProviderRequestPolicy(allowedHosts: Set<String>) {
 
     init {
         require(hosts.isNotEmpty()) { "At least one provider host must be allowed" }
-        require(hosts.all { '/' !in it && ':' !in it && ' ' !in it }) {
-            "Allowed hosts must contain hostnames only"
+        require(hosts.all { HOST_PATTERN.matches(it) }) {
+            "Allowed hosts must be valid hostnames without ports or paths"
         }
     }
 
@@ -38,11 +41,32 @@ class ProviderRequestPolicy(allowedHosts: Set<String>) {
         require(url.startsWith("https://", ignoreCase = true)) {
             "Provider requests must use HTTPS"
         }
-        val authority = url.substringAfter("://").substringBefore('/').substringBefore('?').substringBefore('#')
-        val host = authority.substringAfterLast('@').substringBefore(':').lowercase()
-        require(host.isNotBlank() && host in hosts) {
+        require(url.none { it.isWhitespace() || it == '\\\\' }) {
+            "Provider URL contains invalid whitespace or backslash"
+        }
+
+        val authority = url.substringAfter("://")
+            .substringBefore('/')
+            .substringBefore('?')
+            .substringBefore('#')
+        require(authority.isNotBlank() && '@' !in authority) {
+            "Provider URL must contain a hostname and no user information"
+        }
+
+        val host = authority.substringBefore(':').lowercase()
+        val port = authority.substringAfter(':', missingDelimiterValue = "")
+        require(host in hosts) {
             "The URL host is not in the provider allowlist"
         }
+        require(':' !in authority || (port.toIntOrNull() in 1..65535)) {
+            "Provider URL contains an invalid port"
+        }
+    }
+
+    private companion object {
+        val HOST_PATTERN = Regex(
+            "^(?=.{1,253}$)[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$"
+        )
     }
 }
 
