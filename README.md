@@ -27,6 +27,10 @@ Requires JDK 17. Use the committed Gradle wrapper (`./gradlew`), currently confi
 ./gradlew :library:assemble
 ```
 
+## Android host integration
+
+See [Android host integration](docs/ANDROID_HOST_INTEGRATION.md) for a concrete host-provided HTTP transport, registry setup, and the dependency publication gate. VMOX PLAY is intentionally not modified until a versioned artifact and exact coordinate are verified.
+
 ## JitPack
 
 The project contains Maven publication metadata. A version tag and successful JitPack build are still required before the consuming app can rely on a published coordinate. The exact dependency coordinate must be copied from the successful JitPack build result; it must not be guessed.
@@ -44,6 +48,6 @@ Adapters must respect provider terms, copyright, authentication, geographic avai
 - [x] Reusable HTTP catalog adapter.
 - [x] Common tests for model validation, request policy, and catalog adapter behavior.
 - [ ] Concrete provider adapter using an authorized catalog interface.
-- [ ] Successful GitHub Actions build.
+- [x] Successful GitHub Actions build (common/JVM tests and multiplatform assemble passed on the current mainline before this documentation-only update).
 - [ ] Successful JitPack publication and verified Gradle coordinate.
 - [ ] VMOX PLAY dependency integration.
