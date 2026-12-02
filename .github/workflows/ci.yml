@@ -26,3 +26,5 @@ jobs:
         run: gradle :library:allTests
       - name: Assemble multiplatform library
         run: gradle :library:assemble
+      - name: Verify Maven publications
+        run: gradle :library:publishToMavenLocal
