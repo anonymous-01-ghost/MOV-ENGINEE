@@ -1,4 +1,4 @@
-name: Kotlin CI
+name: MOV-ENGINEE Kotlin Multiplatform CI
 
 on:
   push:
@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 jobs:
-  test:
+  build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -22,7 +22,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.3.1'
-      - name: Run tests
-        run: gradle test
-      - name: Build library
-        run: gradle :library:build
+      - name: Run common and JVM tests
+        run: gradle :library:allTests
+      - name: Assemble multiplatform library
+        run: gradle :library:assemble
