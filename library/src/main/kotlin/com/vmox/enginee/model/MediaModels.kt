@@ -1,7 +1,5 @@
 package com.vmox.enginee.model
 
-import java.net.URI
-
 enum class MediaKind { MOVIE, SERIES }
 
 data class CatalogItem(
@@ -11,7 +9,7 @@ data class CatalogItem(
     val kind: MediaKind,
     val description: String? = null,
     val releaseYear: Int? = null,
-    val posterUri: URI? = null,
+    val posterUri: String? = null,
     val genres: List<String> = emptyList()
 ) {
     init {
@@ -19,8 +17,8 @@ data class CatalogItem(
         require(sourceId.isNotBlank()) { "sourceId must not be blank" }
         require(title.isNotBlank()) { "title must not be blank" }
         require(releaseYear == null || releaseYear in 1888..3000)
-        require(posterUri == null || posterUri.scheme.equals("https", ignoreCase = true)) {
-            "posterUri must use HTTPS"
+        require(posterUri == null || posterUri.isHttpsUrl()) {
+            "posterUri must be an absolute HTTPS URL"
         }
     }
 }
@@ -63,3 +61,8 @@ data class Episode(
         require(title.isNotBlank())
     }
 }
+
+internal fun String.isHttpsUrl(): Boolean =
+    startsWith("https://", ignoreCase = true) &&
+        substringAfter("://", "").isNotBlank() &&
+        substringAfter("://", "").substringBefore('/').isNotBlank()
