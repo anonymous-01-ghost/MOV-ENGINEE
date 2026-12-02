@@ -10,16 +10,18 @@ class SourceRegistry {
 
     fun register(source: MediaSource) {
         require(source.id.isNotBlank() && source.displayName.isNotBlank())
-        check(catalogSources.putIfAbsent(source.id, source) == null) {
+        check(!catalogSources.containsKey(source.id)) {
             "Catalog source already registered: ${source.id}"
         }
+        catalogSources[source.id] = source
     }
 
     fun register(resolver: PlaybackResolver) {
         require(resolver.sourceId.isNotBlank())
-        check(playbackResolvers.putIfAbsent(resolver.sourceId, resolver) == null) {
+        check(!playbackResolvers.containsKey(resolver.sourceId)) {
             "Playback resolver already registered: ${resolver.sourceId}"
         }
+        playbackResolvers[resolver.sourceId] = resolver
     }
 
     fun sources(): List<MediaSource> = catalogSources.values.toList()
