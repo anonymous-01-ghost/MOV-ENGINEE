@@ -20,7 +20,7 @@ Independent Kotlin Multiplatform library consumed by VMOX PLAY through a Gradle 
 
 ## Build
 
-Requires JDK 17 and Gradle 9.3.1 or compatible.
+Requires JDK 17. Use the committed Gradle wrapper (`./gradlew`), currently configured for Gradle 9.9.2.
 
 ```bash
 ./gradlew :library:allTests
