@@ -1,27 +1,40 @@
-# MOV ENGINEE (VMOX Library)
+# MOV-ENGINEE
 
-Independent Kotlin library for VMOX PLAY.
+Independent Kotlin Multiplatform library consumed by VMOX PLAY through a Gradle dependency.
 
-## Scope
-MOV ENGINEE is the source-integration layer between VMOX PLAY and external catalog/content providers that explicitly authorize access. It runs on the user's device and requires no proprietary relay server.
+## Architecture
 
-The library does not provide a movie catalog by itself. Each provider adapter must use that provider's documented API, permitted public feeds, or another authorized integration method.
+- **Separate repository:** the engine source remains in this repository.
+- **Client-side integration:** provider requests are performed by the host app/device; no proprietary media relay server is part of this project.
+- **Kotlin Multiplatform:** shared API in `commonMain`, Android and JVM targets.
+- **Provider adapters:** each adapter must use documented APIs, permitted feeds, or another access method the provider authorizes.
+- **Playback:** only integrations with an authorized playback interface may implement `PlaybackResolver`.
+
+The library normalizes catalog items, search queries, movie/series details, seasons, episodes, source registration, and authorized playback references.
 
 ## Modules
-- library: Kotlin/JVM module consumable by Android through Gradle.
-- model: normalized movie/series and episode models.
-- source: catalog provider contracts.
-- playback: authorized playback-resolution contract.
-- registry: provider registration and lookup.
+
+- `:library` — published multiplatform library.
+- `commonMain` — shared public API and source registry.
+- `commonTest` — shared model validation tests.
 
 ## Build
+
 Requires JDK 17 and Gradle 9.3.1 or compatible.
 
-    gradle test
-    gradle :library:build
+```bash
+./gradlew :library:allTests
+./gradlew :library:assemble
+```
 
-## Boundaries
-Adapters must respect provider terms, copyright, authentication, geographic availability, rate limits, and technical access controls. No DRM circumvention, paywall bypass, credential/session theft, or region-lock evasion.
+## JitPack
 
-## Status
-Initial public API and module skeleton. No external providers are connected yet.
+The repository is configured to publish its Kotlin Multiplatform metadata and Android variant through JitPack. After a version tag is built successfully, the consuming Android project can add the JitPack repository and depend on the published Android artifact. The exact coordinate must be confirmed from the successful JitPack build log before adding it to VMOX PLAY.
+
+## Integration boundaries
+
+Adapters must respect provider terms, copyright, authentication, geographic availability, rate limits, and technical access controls. This project does not implement DRM circumvention, paywall bypass, credential/session theft, or geographic restriction evasion.
+
+## Current status
+
+Core multiplatform API and publication configuration are in place. No external provider adapter has been connected or validated yet.
