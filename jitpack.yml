@@ -2,4 +2,4 @@ jdk:
   - openjdk17
 
 install:
-  - ./gradlew :library:assemble :library:publishKotlinMultiplatformPublicationToMavenLocal :library:publishAndroidPublicationToMavenLocal
+  - ./gradlew :library:assemble :library:publishToMavenLocal
