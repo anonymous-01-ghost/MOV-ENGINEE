@@ -58,7 +58,7 @@ class ProviderRequestPolicy(allowedHosts: Set<String>) {
         require(host in hosts) {
             "The URL host is not in the provider allowlist"
         }
-        require(':' !in authority || (port.toIntOrNull() in 1..65535)) {
+        require(':' !in authority || (port.toIntOrNull()?.let { it in 1..65535 } == true)) {
             "Provider URL contains an invalid port"
         }
     }
