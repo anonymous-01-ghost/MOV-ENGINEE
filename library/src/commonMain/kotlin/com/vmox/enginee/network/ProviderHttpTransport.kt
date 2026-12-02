@@ -41,7 +41,7 @@ class ProviderRequestPolicy(allowedHosts: Set<String>) {
         require(url.startsWith("https://", ignoreCase = true)) {
             "Provider requests must use HTTPS"
         }
-        require(url.none { it.isWhitespace() || it == '\\\\' }) {
+        require(url.none { it.isWhitespace() || it == '\\' }) {
             "Provider URL contains invalid whitespace or backslash"
         }
 
