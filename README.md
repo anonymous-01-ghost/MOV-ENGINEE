@@ -29,11 +29,11 @@ Requires JDK 17. Use the committed Gradle wrapper (`./gradlew`), currently confi
 
 ## Android host integration
 
-See [Android host integration](docs/ANDROID_HOST_INTEGRATION.md) for a concrete host-provided HTTP transport, registry setup, and the dependency publication gate. VMOX PLAY is intentionally not modified until a versioned artifact and exact coordinate are verified.
+See [Android host integration](docs/ANDROID_HOST_INTEGRATION.md) for a concrete host-provided HTTP transport, registry setup, and the verified Android dependency coordinate. VMOX PLAY now declares this dependency; its clean Gradle build is being validated.
 
 ## JitPack
 
-The project contains Maven publication metadata. A version tag and successful JitPack build are still required before the consuming app can rely on a published coordinate. The exact dependency coordinate must be copied from the successful JitPack build result; it must not be guessed.
+The Android Maven POM and AAR were successfully resolved from JitPack for commit `8521ca3409a0e6c164858b04e820a4264fdd824c`. CI downloaded the AAR (41,442 bytes) and passed ZIP integrity validation. The currently verified Android coordinate is pinned to that commit; use a new verified commit or release tag when updating it.
 
 ## Integration boundaries
 
@@ -47,7 +47,8 @@ Adapters must respect provider terms, copyright, authentication, geographic avai
 - [x] HTTPS and exact-host request policy.
 - [x] Reusable HTTP catalog adapter.
 - [x] Common tests for model validation, request policy, and catalog adapter behavior.
-- [ ] Concrete provider adapter using an authorized catalog interface.
 - [x] Successful GitHub Actions build (common/JVM tests and multiplatform assemble passed on the current mainline before this documentation-only update).
-- [ ] Successful JitPack publication and verified Gradle coordinate.
-- [ ] VMOX PLAY dependency integration.
+- [x] JitPack Android POM and AAR resolved; AAR ZIP integrity verified for commit `8521ca3409a0e6c164858b04e820a4264fdd824c`.
+- [x] VMOX PLAY Gradle repository and dependency declaration added.
+- [ ] Clean VMOX PLAY Gradle build with the dependency confirmed.
+- [ ] Concrete provider adapter using an authorized catalog interface.
