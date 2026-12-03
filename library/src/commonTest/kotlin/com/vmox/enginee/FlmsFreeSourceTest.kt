@@ -16,8 +16,8 @@ class FlmsFreeSourceTest {
 
     @Test
     fun resolveExtractsM3u8FromEmbedIframe() = runTest {
-        val detailPageUrl = "https://ww1.123flmsfree.com/es/detail/drama/lucifer-season-6/1"
-        val iframeUrl = "https://ww1.123flmsfree.com/embed/v/lucifer-ep1"
+        val detailPageUrl = "https://ww8.123moviesfree.net/es/detail/drama/lucifer-season-6/1"
+        val iframeUrl = "https://ww8.123moviesfree.net/embed/v/lucifer-ep1"
         val m3u8StreamUrl = "https://stream.server.org/hls/lucifer_s6_ep1.m3u8"
 
         val transport = FakeFlmsTransport(
@@ -27,7 +27,7 @@ class FlmsFreeSourceTest {
                     emptyMap(),
                     """
                     <html>
-                    <head><title>Lucifer Season 6 - 123FlmsFree</title></head>
+                    <head><title>Lucifer Season 6 - 123MoviesFree</title></head>
                     <body>
                         <iframe src="/embed/v/lucifer-ep1"></iframe>
                     </body>
@@ -52,7 +52,7 @@ class FlmsFreeSourceTest {
 
         val client = SafeProviderClient(
             transport = transport,
-            policy = ProviderRequestPolicy(setOf("ww1.123flmsfree.com", "stream.server.org"))
+            policy = ProviderRequestPolicy(setOf("ww8.123moviesfree.net", "stream.server.org"))
         )
 
         val source = FlmsFreeSource(client = client)
@@ -71,7 +71,7 @@ class FlmsFreeSourceTest {
 
     @Test
     fun searchHandlesDirectUrlInput() = runTest {
-        val detailPageUrl = "https://ww1.123flmsfree.com/es/detail/drama/iIEC2maxVJiMixTXmzs02-Lucifer-Season-6/1"
+        val detailPageUrl = "https://ww8.123moviesfree.net/es/detail/drama/iIEC2maxVJiMixTXmzs02-Lucifer-Season-6/1"
         val transport = FakeFlmsTransport(
             mapOf(
                 detailPageUrl to ProviderHttpResponse(
@@ -88,7 +88,7 @@ class FlmsFreeSourceTest {
         )
         val client = SafeProviderClient(
             transport = transport,
-            policy = ProviderRequestPolicy(setOf("ww1.123flmsfree.com"))
+            policy = ProviderRequestPolicy(setOf("ww8.123moviesfree.net"))
         )
         val source = FlmsFreeSource(client = client)
         val page = source.search(com.vmox.enginee.model.CatalogQuery(text = detailPageUrl))

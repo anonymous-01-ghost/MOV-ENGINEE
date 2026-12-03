@@ -269,7 +269,7 @@ class FlmsFreeSource(
     }
 
     companion object {
-        const val SOURCE_ID = "123flmsfree"
-        const val BASE_URL = "https://ww1.123flmsfree.com"
+        const val SOURCE_ID = "123moviesfree"
+        const val BASE_URL = "https://ww8.123moviesfree.net"
     }
 }
