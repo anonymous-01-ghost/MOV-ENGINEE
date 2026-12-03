@@ -41,7 +41,7 @@ class InternetArchiveSource(
         val searchTerm = if (safeText.isBlank()) "collection:feature_films$mediaFilter"
             else "collection:feature_films$mediaFilter AND title:\"$safeText\""
         val url = "https://archive.org/advancedsearch.php?q=${encode(searchTerm)}" +
-            "&fl[]=identifier&fl[]=title&fl[]=description&fl[]=year" +
+            "&fl[]=identifier&fl[]=title&fl[]=description&fl[]=year&fl[]=licenseurl" +
             "&rows=${query.pageSize}&page=${query.page}&output=json"
         val response = client.get(url, mapOf("Accept" to "application/json"))
         check(response.isSuccessful) { "Internet Archive search failed: HTTP ${response.statusCode}" }
@@ -54,6 +54,7 @@ class InternetArchiveSource(
             val doc = element as? JsonObject ?: return@mapNotNull null
             val identifier = doc.string("identifier") ?: return@mapNotNull null
             val title = doc.string("title") ?: return@mapNotNull null
+            if (!isOpenLicence(doc.string("licenseurl"))) return@mapNotNull null
             CatalogItem(
                 id = identifier,
                 sourceId = id,
@@ -90,8 +91,7 @@ class InternetArchiveSource(
         if (!response.isSuccessful) return null
         val root = json.parseToJsonElement(response.body) as? JsonObject ?: return null
         val metadata = root["metadata"] as? JsonObject ?: return null
-        val licence = metadata.string("licenseurl")?.lowercase() ?: return null
-        if (OPEN_LICENCES.none { licence.startsWith(it) }) return null
+        if (!isOpenLicence(metadata.string("licenseurl"))) return null
         val files = root["files"] as? JsonArray ?: return null
         val file = files.mapNotNull { it as? JsonObject }
             .firstOrNull { candidate ->
@@ -106,6 +106,11 @@ class InternetArchiveSource(
             mimeType = "video/mp4",
             title = item.title
         )
+    }
+
+    private fun isOpenLicence(value: String?): Boolean {
+        val licence = value?.lowercase() ?: return false
+        return OPEN_LICENCES.any { licence.startsWith(it) }
     }
 
     private fun metadataUrl(identifier: String) =
