@@ -126,4 +126,26 @@ class PageMetadataExtractorTest {
     fun returnsEmptyWhenPageHasNoCatalogMetadata() {
         assertTrue(PageMetadataExtractor.extract("<html><body>Nothing to extract</body></html>").isEmpty())
     }
+    @Test
+    fun doesNotReuseSearchPageCanonicalUrlForMultipleItems() {
+        val html = """
+            <link rel="canonical" href="https://catalog.example.org/search">
+            <script type="application/ld+json">
+            {
+              "@type":"ItemList",
+              "itemListElement":[
+                {"@type":"ListItem","item":{"@type":"Movie","name":"Film A"}},
+                {"@type":"ListItem","item":{"@type":"Movie","name":"Film B"}}
+              ]
+            }
+            </script>
+        """.trimIndent()
+
+        val result = PageMetadataExtractor.extract(html)
+
+        assertEquals(2, result.size)
+        assertNull(result[0].pageUrl)
+        assertNull(result[1].pageUrl)
+    }
+
 }
