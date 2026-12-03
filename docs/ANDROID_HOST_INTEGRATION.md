@@ -4,11 +4,11 @@ MOV-ENGINEE is a separate library. The consuming Android app provides the HTTP t
 
 ## 1. Dependency status
 
-The Android POM and AAR were resolved successfully from JitPack for commit `8521ca3409a0e6c164858b04e820a4264fdd824c`. The downloaded AAR was 41,442 bytes and passed ZIP integrity validation. VMOX PLAY now declares the following pinned dependency; its clean Gradle build is being validated:
+The Android POM and AAR are resolved successfully from JitPack for commit `74cd675eb96c71aff69cb8fedc04171126e1536a`. VMOX PLAY pins this published version as an external Gradle dependency. GitHub Actions run `47172874669` verified it in a clean app build: dependency resolution, unit tests, debug APK generation, and artifact upload all passed.
 
 ```kotlin
 dependencies {
-    implementation("com.github.anonymous-01-ghost.MOV-ENGINEE:library-android:8521ca3409a0e6c164858b04e820a4264fdd824c")
+    implementation("com.github.anonymous-01-ghost.MOV-ENGINEE:library-android:74cd675eb96c71aff69cb8fedc04171126e1536a")
 }
 ```
 
@@ -108,6 +108,6 @@ val library = VMOXLibrary(registry)
 
 Before treating the integration as complete, all of the following must be true:
 
-1. The exact artifact is available in JitPack (verified for the pinned commit above).
-2. A clean VMOX PLAY build resolves and compiles against that artifact (CI validation is in progress).
-3. A device test confirms catalog requests originate from the app and fail safely on HTTP errors/redirects.
+1. The exact published artifact is available from JitPack for commit `74cd675eb96c71aff69cb8fedc04171126e1536a` (resolved by the VMOX PLAY build).
+2. A clean VMOX PLAY CI build resolves and compiles against it; run `47172874669` passed and uploaded the debug APK.
+3. A device-level test of runtime catalog behavior remains separate from the successful compile/packaging check.
