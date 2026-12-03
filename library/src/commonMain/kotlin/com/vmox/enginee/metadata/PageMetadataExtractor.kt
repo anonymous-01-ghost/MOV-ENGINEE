@@ -55,9 +55,14 @@ object PageMetadataExtractor {
         val canonicalUrl = readCanonicalUrl(html) ?: meta["og:url"]?.httpsUrl()
         val documentTitle = titleTagRegex.find(html)?.groupValues?.getOrNull(1)
             ?.let(::cleanText)
-        val jsonLdItems = readJsonLd(html)
-            .flatMap(::findMediaObjects)
-            .mapNotNull { parseMediaObject(it, canonicalUrl ?: fallbackPageUrl) }
+        val mediaObjects = readJsonLd(html).flatMap(::findMediaObjects)
+        val singleItemFallbackUrl = if (mediaObjects.size == 1) {
+            canonicalUrl ?: fallbackPageUrl
+        } else {
+            null
+        }
+        val jsonLdItems = mediaObjects
+            .mapNotNull { parseMediaObject(it, singleItemFallbackUrl) }
             .distinctBy { it.pageUrl ?: "${it.kind}:${it.title.lowercase()}" }
 
         if (jsonLdItems.isNotEmpty()) return jsonLdItems
