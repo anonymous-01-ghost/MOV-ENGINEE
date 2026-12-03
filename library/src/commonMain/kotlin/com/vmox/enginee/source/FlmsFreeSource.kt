@@ -69,19 +69,33 @@ class FlmsFreeSource(
             return CatalogPage(items, query.page, false)
         }
 
-        val searchUrl = if (keyword.isBlank()) {
-            "$BASE_URL/es/movies"
+        val searchUrls = if (keyword.isBlank()) {
+            listOf("$BASE_URL/es/movies", "$BASE_URL/movies")
         } else {
-            "$BASE_URL/es/search?keyword=${encode(keyword)}"
+            listOf(
+                "$BASE_URL/es/search?keyword=${encode(keyword)}",
+                "$BASE_URL/search?s=${encode(keyword)}",
+                "$BASE_URL/search/${encode(keyword)}"
+            )
         }
 
-        val response = client.get(searchUrl, defaultHeaders(searchUrl))
-        if (!response.isSuccessful) return CatalogPage(emptyList(), query.page, false)
+        var htmlBody = ""
+        var successUrl = searchUrls.first()
+        for (url in searchUrls) {
+            val response = client.get(url, defaultHeaders(url))
+            if (response.isSuccessful && response.body.isNotBlank()) {
+                htmlBody = response.body
+                successUrl = url
+                break
+            }
+        }
+
+        if (htmlBody.isBlank()) return CatalogPage(emptyList(), query.page, false)
 
         val extracted = PageMetadataExtractor.extract(
-            html = response.body,
+            html = htmlBody,
             fallbackKind = query.kind ?: MediaKind.MOVIE,
-            fallbackPageUrl = searchUrl
+            fallbackPageUrl = successUrl
         ).mapNotNull { meta ->
             val pageUrl = meta.pageUrl ?: return@mapNotNull null
             CatalogItem(
@@ -94,7 +108,30 @@ class FlmsFreeSource(
                 posterUrl = meta.posterUrl,
                 genres = meta.genres
             )
-        }.distinctBy { it.id }
+        }.distinctBy { it.id }.toMutableList()
+
+        if (extracted.isEmpty()) {
+            val linkRegex = Regex("""(?is)<a\b[^>]*href=["']([^"']*(?:/movie/|/tv/|/series/|/film/|/detail/)[^"']+)["'][^>]*>(.*?)</a>""")
+            linkRegex.findAll(htmlBody).forEach { match ->
+                val href = match.groupValues[1]
+                val innerHtml = match.groupValues[2]
+                val fullUrl = if (href.startsWith("http")) href else "$BASE_URL$href"
+                val title = innerHtml.replace(Regex("(?is)<[^>]+>"), " ").trim()
+                if (title.isNotBlank() && title.length > 2 && !extracted.any { it.id == fullUrl }) {
+                    val imgRegex = Regex("""src=["'](https?://[^"']+)["']""")
+                    val posterUrl = imgRegex.find(innerHtml)?.groupValues?.get(1)
+                    extracted.add(
+                        CatalogItem(
+                            id = fullUrl,
+                            sourceId = id,
+                            title = title,
+                            kind = query.kind ?: MediaKind.MOVIE,
+                            posterUrl = posterUrl
+                        )
+                    )
+                }
+            }
+        }
 
         val items = extracted.take(query.pageSize)
         return CatalogPage(items, query.page, extracted.size > items.size)
