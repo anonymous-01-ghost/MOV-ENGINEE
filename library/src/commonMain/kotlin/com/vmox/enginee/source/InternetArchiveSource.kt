@@ -114,9 +114,6 @@ class InternetArchiveSource(
     private fun JsonObject.string(key: String): String? =
         (this[key] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
 
-    private fun JsonElementInt(value: kotlinx.serialization.json.JsonElement?): Int? =
-        (value as? JsonPrimitive)?.contentOrNull?.toIntOrNull()
-
     private fun kotlinx.serialization.json.JsonElement?.asInt(): Int? =
         (this as? JsonPrimitive)?.contentOrNull?.toIntOrNull()
 
@@ -126,7 +123,12 @@ class InternetArchiveSource(
             val char = code.toChar()
             if (char.isLetterOrDigit() && code < 128 || char in "-_.~") append(char)
             else if (char == ' ') append("%20")
-            else append("%%%02X".format(code))
+            else {
+                val hex = "0123456789ABCDEF"
+                append('%')
+                append(hex[code ushr 4])
+                append(hex[code and 0x0f])
+            }
         }
     }
 
