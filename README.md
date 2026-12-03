@@ -35,7 +35,7 @@ See [Provider adapter integration guide](docs/PROVIDER_ADAPTER_GUIDE.md) for the
 
 ## JitPack
 
-The Android Maven POM and AAR were successfully resolved from JitPack for commit `8521ca3409a0e6c164858b04e820a4264fdd824c`. CI downloaded the AAR (41,442 bytes) and passed ZIP integrity validation. VMOX PLAY currently pins its Android dependency to that verified commit.
+The Android Maven POM and AAR are successfully resolved from JitPack for commit `74cd675eb96c71aff69cb8fedc04171126e1536a`. VMOX PLAY pins this exact commit as its external Gradle dependency. GitHub Actions run `47172874669` completed successfully: Gradle resolved the published artifact, unit tests passed, and the debug APK was generated and uploaded from VMOX PLAY commit `9c378c997495f71f5068942488040f0d887c567b`.
 
 ## Integration boundaries
 
@@ -49,8 +49,8 @@ Adapters must respect provider terms, copyright, authentication, geographic avai
 - [x] HTTPS and exact-host request policy.
 - [x] Reusable HTTP catalog adapter.
 - [x] Common tests for model validation, request policy, and catalog adapter behavior.
-- [x] JitPack Android POM and AAR resolved; AAR ZIP integrity verified for commit `8521ca3409a0e6c164858b04e820a4264fdd824c`.
-- [x] VMOX PLAY declares the library dependency and contains the Android transport/repository bridge.
-- [x] VMOX PLAY CI passed unit tests and generated/uploaded a debug APK for integration commit `b314d78160b1407457b16c8361c2261deb7496b9`; latest CI run `47091520430` also passed.
+- [x] JitPack Android artifact resolved and compiled from commit `74cd675eb96c71aff69cb8fedc04171126e1536a` by VMOX PLAY CI.
+- [x] VMOX PLAY consumes the published artifact through an external Gradle dependency; the source repository is not checked out or included in the app build.
+- [x] VMOX PLAY CI run `47172874669` passed unit tests, generated the debug APK, and uploaded it for app commit `9c378c997495f71f5068942488040f0d887c567b`.
 - [ ] Concrete provider adapter using an authorized catalog interface.
 - [ ] Real catalog and playback integration; the app still displays demonstration catalog data.
