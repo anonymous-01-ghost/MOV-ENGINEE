@@ -1,0 +1,241 @@
+package com.vmox.enginee.source
+
+import com.vmox.enginee.metadata.PageMetadataExtractor
+import com.vmox.enginee.model.CatalogItem
+import com.vmox.enginee.model.CatalogPage
+import com.vmox.enginee.model.CatalogQuery
+import com.vmox.enginee.model.Episode
+import com.vmox.enginee.model.MediaDetails
+import com.vmox.enginee.model.MediaKind
+import com.vmox.enginee.model.Season
+import com.vmox.enginee.network.SafeProviderClient
+import com.vmox.enginee.playback.PlaybackAsset
+import com.vmox.enginee.playback.PlaybackResolver
+
+/**
+ * Adaptador y extractor de enlaces para fuentes basadas en el catálogo de 123flmsfree (ww1.123flmsfree.com).
+ *
+ * Implementa [MediaSource] para búsqueda y detalles, y [PlaybackResolver] para extraer
+ * la URL del video de reproducción (HLS .m3u8 o MP4) desde los reproductores e embebidos.
+ */
+class FlmsFreeSource(
+    private val client: SafeProviderClient,
+    override val id: String = SOURCE_ID,
+    override val displayName: String = "123FlmsFree"
+) : MediaSource, PlaybackResolver {
+
+    override val sourceId: String get() = id
+
+    private val iframeRegex = Regex("""(?is)<iframe\b[^>]*src=["']([^"']+)["']""")
+    private val episodeLinkRegex = Regex("""(?is)<a\b[^>]*href=["']([^"']*/episode/[^"']+)["'][^>]*>(.*?)</a>""")
+    private val m3u8Regex = Regex("""https?://[^\s"'<>]+\.m3u8[^\s"'<>]*""")
+    private val mp4Regex = Regex("""https?://[^\s"'<>]+\.mp4[^\s"'<>]*""")
+    private val fileUrlRegex = Regex("""file:\s*["'](https?://[^"']+)["']""")
+    private val packedJsRegex = Regex("""eval\(function\(p,a,c,k,e,d\).+?\}\('(.+?)',(\d+),(\d+),'(.+?)'\.split\('\|'\)""")
+
+    override suspend fun search(query: CatalogQuery): CatalogPage {
+        val keyword = query.text?.trim().orEmpty()
+        val searchUrl = if (keyword.isBlank()) {
+            "$BASE_URL/es/movies"
+        } else {
+            "$BASE_URL/es/search?keyword=${encode(keyword)}"
+        }
+
+        val response = client.get(searchUrl, defaultHeaders(searchUrl))
+        if (!response.isSuccessful) return CatalogPage(emptyList(), query.page, false)
+
+        val extracted = PageMetadataExtractor.extract(
+            html = response.body,
+            fallbackKind = query.kind ?: MediaKind.MOVIE,
+            fallbackPageUrl = searchUrl
+        ).mapNotNull { meta ->
+            val pageUrl = meta.pageUrl ?: return@mapNotNull null
+            CatalogItem(
+                id = pageUrl,
+                sourceId = id,
+                title = meta.title,
+                kind = meta.kind,
+                description = meta.description,
+                releaseYear = meta.releaseYear,
+                posterUrl = meta.posterUrl,
+                genres = meta.genres
+            )
+        }.distinctBy { it.id }
+
+        val items = extracted.take(query.pageSize)
+        return CatalogPage(items, query.page, extracted.size > items.size)
+    }
+
+    override suspend fun getDetails(item: CatalogItem): MediaDetails? {
+        require(item.sourceId == id) { "El elemento no pertenece a esta fuente ($id)" }
+        val response = client.get(item.id, defaultHeaders(item.id))
+        if (response.statusCode == 404 || !response.isSuccessful) return null
+
+        val html = response.body
+        val metadataList = PageMetadataExtractor.extract(
+            html = html,
+            fallbackKind = item.kind,
+            fallbackPageUrl = item.id
+        )
+
+        val metadata = metadataList.firstOrNull()
+        val title = metadata?.title ?: item.title
+        val description = metadata?.description ?: item.description
+        val poster = metadata?.posterUrl ?: item.posterUrl
+        val year = metadata?.releaseYear ?: item.releaseYear
+
+        // Extraer episodios si es una serie
+        val seasons = if (item.kind == MediaKind.SERIES) {
+            val episodes = episodeLinkRegex.findAll(html).mapIndexedNotNull { index, match ->
+                val epUrl = match.groupValues[1].let { if (it.startsWith("http")) it else "$BASE_URL$it" }
+                val epTitle = match.groupValues[2].replace(Regex("<[^>]*>"), "").trim().ifBlank { "Episodio ${index + 1}" }
+                Episode(
+                    id = epUrl,
+                    number = index + 1,
+                    title = epTitle
+                )
+            }.toList()
+
+            if (episodes.isNotEmpty()) {
+                listOf(Season(number = 1, title = "Temporada 1", episodes = episodes))
+            } else {
+                emptyList()
+            }
+        } else {
+            emptyList()
+        }
+
+        val enrichedItem = item.copy(
+            title = title,
+            description = description,
+            posterUrl = poster,
+            releaseYear = year
+        )
+
+        return MediaDetails(
+            item = enrichedItem,
+            synopsis = description,
+            seasons = seasons
+        )
+    }
+
+    override suspend fun resolve(item: CatalogItem, episodeId: String?): PlaybackAsset? {
+        require(item.sourceId == id) { "El elemento no pertenece a esta fuente ($id)" }
+        val targetUrl = episodeId ?: item.id
+
+        // 1. Obtener el HTML de la página de la película/episodio
+        val pageResponse = client.get(targetUrl, defaultHeaders(targetUrl))
+        if (!pageResponse.isSuccessful) return null
+
+        val html = pageResponse.body
+
+        // 2. Intentar encontrar directamente un enlace de stream en la página
+        val directAsset = extractMediaFromHtml(html, item.title)
+        if (directAsset != null) return directAsset
+
+        // 3. Buscar la URL del iframe del reproductor incrustado
+        val iframeSrc = iframeRegex.find(html)?.groupValues?.get(1) ?: return null
+        val fullIframeUrl = if (iframeSrc.startsWith("http")) iframeSrc else "$BASE_URL$iframeSrc"
+
+        // 4. Obtener el HTML del iframe reproductor
+        val iframeResponse = client.get(fullIframeUrl, defaultHeaders(targetUrl))
+        if (!iframeResponse.isSuccessful) return null
+
+        // 5. Extraer la URL del stream desde el iframe
+        return extractMediaFromHtml(iframeResponse.body, item.title)
+    }
+
+    private fun extractMediaFromHtml(html: String, title: String): PlaybackAsset? {
+        // Buscar .m3u8 directo
+        val m3u8Match = m3u8Regex.find(html)?.value
+        if (m3u8Match != null) {
+            return PlaybackAsset(
+                url = cleanUrl(m3u8Match),
+                mimeType = "application/x-mpegURL",
+                title = title
+            )
+        }
+
+        // Buscar file: 'https://...' (JWPlayer / VideoJS)
+        val fileMatch = fileUrlRegex.find(html)?.groupValues?.get(1)
+        if (fileMatch != null) {
+            val isM3u8 = fileMatch.contains(".m3u8", ignoreCase = true)
+            return PlaybackAsset(
+                url = cleanUrl(fileMatch),
+                mimeType = if (isM3u8) "application/x-mpegURL" else "video/mp4",
+                title = title
+            )
+        }
+
+        // Buscar .mp4 directo
+        val mp4Match = mp4Regex.find(html)?.value
+        if (mp4Match != null) {
+            return PlaybackAsset(
+                url = cleanUrl(mp4Match),
+                mimeType = "video/mp4",
+                title = title
+            )
+        }
+
+        // Desempaquetar Dean Edwards Packer si está presente eval(function(p,a,c,k,e,d)...)
+        val packedMatch = packedJsRegex.find(html)
+        if (packedMatch != null) {
+            val unpacked = unpackJs(html)
+            val extractedUrl = m3u8Regex.find(unpacked)?.value ?: mp4Regex.find(unpacked)?.value
+            if (extractedUrl != null) {
+                val isM3u8 = extractedUrl.contains(".m3u8", ignoreCase = true)
+                return PlaybackAsset(
+                    url = cleanUrl(extractedUrl),
+                    mimeType = if (isM3u8) "application/x-mpegURL" else "video/mp4",
+                    title = title
+                )
+            }
+        }
+
+        return null
+    }
+
+    private fun cleanUrl(raw: String): String = raw.replace("\\/", "/").trim()
+
+    private fun unpackJs(html: String): String {
+        val match = packedJsRegex.find(html) ?: return ""
+        val (p, aStr, _, kStr) = match.destructured
+        val base = aStr.toIntOrNull() ?: 36
+        val keywords = kStr.split("|")
+        var result = p
+        keywords.forEachIndexed { index, keyword ->
+            if (keyword.isNotEmpty()) {
+                val token = index.toString(base)
+                result = result.replace(Regex("\\b$token\\b"), keyword)
+            }
+        }
+        return result
+    }
+
+    private fun defaultHeaders(referer: String): Map<String, String> = mapOf(
+        "User-Agent" to "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
+        "Referer" to referer,
+        "Accept" to "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+        "Accept-Language" to "es-ES,es;q=0.9,en;q=0.8"
+    )
+
+    private fun encode(value: String): String = buildString {
+        value.encodeToByteArray().forEach { byte ->
+            val code = byte.toInt() and 0xff
+            val char = code.toChar()
+            if (char.isLetterOrDigit() && code < 128 || char in "-_.~") append(char)
+            else if (char == ' ') append("%20")
+            else {
+                val hex = "0123456789ABCDEF"
+                append('%')
+                append(hex[code ushr 4])
+                append(hex[code and 0x0f])
+            }
+        }
+    }
+
+    companion object {
+        const val SOURCE_ID = "123flmsfree"
+        const val BASE_URL = "https://ww1.123flmsfree.com"
+    }
+}
