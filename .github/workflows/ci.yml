@@ -27,4 +27,69 @@ jobs:
       - name: Assemble multiplatform library
         run: gradle :library:assemble
       - name: Verify Maven publications
+        env:
+          GROUP: com.github.anonymous-01-ghost
+          VERSION: ${{ github.sha }}
         run: gradle :library:publishToMavenLocal
+      - name: Verify Android artifact through JitPack
+        env:
+          GROUP: com.github.anonymous-01-ghost
+          VERSION: ${{ github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          GROUP_PATH="${GROUP//./\/}/MOV-ENGINEE"
+          LOCAL_REPO="$HOME/.m2/repository/$GROUP_PATH"
+
+          read -r ARTIFACT_ID ARTIFACT_VERSION < <(python3 - "$LOCAL_REPO" <<'PY'
+          from pathlib import Path
+          import sys
+          import xml.etree.ElementTree as ET
+
+          repository = Path(sys.argv[1])
+          if not repository.exists():
+              raise SystemExit(f"Maven repository path not found: {repository}")
+
+          def child_text(root, name):
+              for child in root:
+                  if child.tag.rsplit("}", 1)[-1] == name:
+                      return (child.text or "").strip()
+              return ""
+
+          for pom in sorted(repository.rglob("*.pom")):
+              root = ET.parse(pom).getroot()
+              packaging = child_text(root, "packaging")
+              artifact_id = child_text(root, "artifactId")
+              version = child_text(root, "version")
+              if packaging == "aar" and artifact_id and version:
+                  print(artifact_id, version)
+                  break
+          else:
+              available = "\n".join(str(path) for path in repository.rglob("*.pom"))
+              raise SystemExit(
+                  "Could not identify the Android AAR publication POM. "
+                  f"Available POM files:\n{available}"
+              )
+          PY
+          )
+
+          if [[ "$ARTIFACT_VERSION" != "$VERSION" ]]; then
+            echo "Published version $ARTIFACT_VERSION does not match requested $VERSION"
+            exit 1
+          fi
+
+          POM_URL="https://jitpack.io/$GROUP_PATH/$ARTIFACT_ID/$VERSION/$ARTIFACT_ID-$VERSION.pom"
+          echo "Checking JitPack Android publication: $POM_URL"
+
+          if ! curl --fail --show-error --location \
+            --connect-timeout 20 --max-time 60 \
+            --retry 60 --retry-delay 15 --retry-all-errors --retry-max-time 1000 \
+            "$POM_URL" --output "$RUNNER_TEMP/mov-enginee-jitpack-android.pom"; then
+            echo "JitPack did not serve the Android publication. Build log:"
+            curl --silent --show-error --location --max-time 30 \
+              "https://jitpack.io/$GROUP_PATH/$VERSION/build.log" || true
+            exit 1
+          fi
+
+          echo "JitPack Android POM resolved successfully."
+          cat "$RUNNER_TEMP/mov-enginee-jitpack-android.pom"
