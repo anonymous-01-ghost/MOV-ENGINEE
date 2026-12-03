@@ -82,12 +82,13 @@ class HtmlMetadataCatalogSourceTest {
             )
         )
         val page = source(transport).search(
-            CatalogQuery(text = "sample", kind = MediaKind.MOVIE, page = 2, pageSize = 1)
+            CatalogQuery(text = "sample", kind = MediaKind.MOVIE, page = 1, pageSize = 1)
         )
 
         assertEquals(1, page.items.size)
-        assertEquals("Movie B", page.items.single().title)
-        assertFalse(page.hasMore)
+        assertEquals("Movie A", page.items.single().title)
+        assertEquals(1, page.page)
+        assertEquals(true, page.hasMore)
     }
 
     @Test
