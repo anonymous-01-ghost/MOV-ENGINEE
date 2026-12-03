@@ -73,10 +73,53 @@ class ProviderRequestPolicy(allowedHosts: Set<String>) {
 /** Validates the destination before delegating the request to the platform transport. */
 class SafeProviderClient(
     private val transport: ProviderHttpTransport,
-    private val policy: ProviderRequestPolicy
+    private val policy: ProviderRequestPolicy,
+    private val maxRedirects: Int = 5
 ) {
     suspend fun get(url: String, headers: Map<String, String> = emptyMap()): ProviderHttpResponse {
-        policy.validate(url)
-        return transport.get(url, headers)
+        var currentUrl = url
+        var redirectCount = 0
+        val visitedUrls = mutableSetOf<String>()
+
+        while (true) {
+            policy.validate(currentUrl)
+            if (!visitedUrls.add(currentUrl)) {
+                throw IllegalStateException("Circular redirect detected for URL: $currentUrl")
+            }
+
+            val response = transport.get(currentUrl, headers)
+            if (response.statusCode in 300..399) {
+                val location = response.headers["Location"] ?: response.headers["location"]
+                if (location.isNullOrBlank()) {
+                    throw IllegalStateException("Server returned redirection status ${response.statusCode} without Location header for URL: $currentUrl")
+                }
+                val resolvedLocation = resolveRedirectUrl(currentUrl, location)
+                redirectCount++
+                if (redirectCount > maxRedirects) {
+                    throw IllegalStateException("Maximum redirect limit ($maxRedirects) exceeded while following redirects from $url")
+                }
+                currentUrl = resolvedLocation
+                continue
+            }
+            return response
+        }
+    }
+
+    private fun resolveRedirectUrl(baseUrl: String, location: String): String {
+        if (location.startsWith("https://", ignoreCase = true) || location.startsWith("http://", ignoreCase = true)) {
+            return location
+        }
+        val scheme = baseUrl.substringBefore("://")
+        val authority = baseUrl.substringAfter("://").substringBefore('/')
+        return if (location.startsWith("/")) {
+            "$scheme://$authority$location"
+        } else {
+            val baseDir = baseUrl.substringAfter("://").substringBefore('?').substringBefore('#').substringBeforeLast('/', "")
+            if (baseDir.isEmpty()) {
+                "$scheme://$authority/$location"
+            } else {
+                "$scheme://$authority/$baseDir/$location"
+            }
+        }
     }
 }

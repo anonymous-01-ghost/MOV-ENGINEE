@@ -10,6 +10,7 @@ import com.vmox.enginee.source.FlmsFreeSource
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertFailsWith
 import kotlinx.coroutines.test.runTest
 
 class FlmsFreeSourceTest {
@@ -94,6 +95,100 @@ class FlmsFreeSourceTest {
         val page = source.search(com.vmox.enginee.model.CatalogQuery(text = detailPageUrl))
         assertEquals(1, page.items.size)
         assertEquals(detailPageUrl, page.items[0].id)
+    }
+
+    @Test
+    fun searchKeywordReturnsItemsOnSuccess() = runTest {
+        val searchUrl = "https://ww8.123moviesfree.net/es/search?keyword=Inception"
+        val transport = FakeFlmsTransport(
+            mapOf(
+                searchUrl to ProviderHttpResponse(
+                    200,
+                    emptyMap(),
+                    """
+                    <html>
+                    <head><title>Inception</title></head>
+                    <body>
+                        <a href="/es/detail/movie/inception/1">Inception</a>
+                    </body>
+                    </html>
+                    """.trimIndent()
+                )
+            )
+        )
+        val client = SafeProviderClient(
+            transport = transport,
+            policy = ProviderRequestPolicy(setOf("ww8.123moviesfree.net"))
+        )
+        val source = FlmsFreeSource(client = client)
+        val page = source.search(com.vmox.enginee.model.CatalogQuery(text = "Inception"))
+        assertEquals(1, page.items.size)
+        assertEquals("Inception", page.items[0].title)
+    }
+
+    @Test
+    fun searchThrowsExceptionOnHttpError() = runTest {
+        val transport = object : ProviderHttpTransport {
+            override suspend fun get(url: String, headers: Map<String, String>): ProviderHttpResponse {
+                return ProviderHttpResponse(500, emptyMap(), "Error")
+            }
+        }
+        val client = SafeProviderClient(
+            transport = transport,
+            policy = ProviderRequestPolicy(setOf("ww8.123moviesfree.net"))
+        )
+        val source = FlmsFreeSource(client = client)
+        assertFailsWith<IllegalStateException> {
+            source.search(com.vmox.enginee.model.CatalogQuery(text = "Interstellar"))
+        }
+    }
+
+    @Test
+    fun safeProviderClientFollowsRedirectsSecurely() = runTest {
+        val initialUrl = "https://ww8.123moviesfree.net/old-path"
+        val redirectedUrl = "https://ww8.123moviesfree.net/new-path"
+        val transport = FakeFlmsTransport(
+            mapOf(
+                initialUrl to ProviderHttpResponse(
+                    301,
+                    mapOf("Location" to redirectedUrl),
+                    ""
+                ),
+                redirectedUrl to ProviderHttpResponse(
+                    200,
+                    emptyMap(),
+                    "Success Body"
+                )
+            )
+        )
+        val client = SafeProviderClient(
+            transport = transport,
+            policy = ProviderRequestPolicy(setOf("ww8.123moviesfree.net"))
+        )
+        val response = client.get(initialUrl)
+        assertEquals(200, response.statusCode)
+        assertEquals("Success Body", response.body)
+    }
+
+    @Test
+    fun safeProviderClientThrowsOn3xxWithoutLocation() = runTest {
+        val url = "https://ww8.123moviesfree.net/redirect-no-location"
+        val transport = FakeFlmsTransport(
+            mapOf(
+                url to ProviderHttpResponse(
+                    302,
+                    emptyMap(),
+                    ""
+                )
+            )
+        )
+        val client = SafeProviderClient(
+            transport = transport,
+            policy = ProviderRequestPolicy(setOf("ww8.123moviesfree.net"))
+        )
+        assertFailsWith<IllegalStateException> {
+            client.get(url)
+        }
     }
 
     private class FakeFlmsTransport(

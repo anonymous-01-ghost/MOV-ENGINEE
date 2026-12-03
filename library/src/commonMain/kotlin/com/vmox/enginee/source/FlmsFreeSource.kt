@@ -38,7 +38,7 @@ class FlmsFreeSource(
 
         if (keyword.startsWith("https://", ignoreCase = true) || keyword.startsWith("http://", ignoreCase = true)) {
             val response = client.get(keyword, defaultHeaders(keyword))
-            if (!response.isSuccessful) return CatalogPage(emptyList(), query.page, false)
+            check(response.isSuccessful) { "Direct URL search request failed with HTTP ${response.statusCode}" }
             val metadataList = PageMetadataExtractor.extract(
                 html = response.body,
                 fallbackKind = query.kind ?: MediaKind.MOVIE,
@@ -81,13 +81,24 @@ class FlmsFreeSource(
 
         var htmlBody = ""
         var successUrl = searchUrls.first()
+        var lastStatusCode = 200
+        var hasSuccessfulRequest = false
+
         for (url in searchUrls) {
             val response = client.get(url, defaultHeaders(url))
-            if (response.isSuccessful && response.body.isNotBlank()) {
-                htmlBody = response.body
-                successUrl = url
-                break
+            lastStatusCode = response.statusCode
+            if (response.isSuccessful) {
+                hasSuccessfulRequest = true
+                if (response.body.isNotBlank()) {
+                    htmlBody = response.body
+                    successUrl = url
+                    break
+                }
             }
+        }
+
+        if (!hasSuccessfulRequest) {
+            error("Catalog search failed with HTTP $lastStatusCode across all search endpoints")
         }
 
         if (htmlBody.isBlank()) return CatalogPage(emptyList(), query.page, false)
