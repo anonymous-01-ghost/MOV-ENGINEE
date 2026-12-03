@@ -77,7 +77,7 @@ class SafeProviderClient(
     private val maxRedirects: Int = 5
 ) {
     suspend fun get(url: String, headers: Map<String, String> = emptyMap()): ProviderHttpResponse {
-        var currentUrl = url
+        var currentUrl = ensureHttps(url)
         var redirectCount = 0
         val visitedUrls = mutableSetOf<String>()
 
@@ -93,7 +93,7 @@ class SafeProviderClient(
                 if (location.isNullOrBlank()) {
                     throw IllegalStateException("Server returned redirection status ${response.statusCode} without Location header for URL: $currentUrl")
                 }
-                val resolvedLocation = resolveRedirectUrl(currentUrl, location)
+                val resolvedLocation = ensureHttps(resolveRedirectUrl(currentUrl, location))
                 redirectCount++
                 if (redirectCount > maxRedirects) {
                     throw IllegalStateException("Maximum redirect limit ($maxRedirects) exceeded while following redirects from $url")
@@ -105,11 +105,19 @@ class SafeProviderClient(
         }
     }
 
+    private fun ensureHttps(url: String): String {
+        return if (url.startsWith("http://", ignoreCase = true)) {
+            url.replaceFirst("http://", "https://", ignoreCase = true)
+        } else {
+            url
+        }
+    }
+
     private fun resolveRedirectUrl(baseUrl: String, location: String): String {
         if (location.startsWith("https://", ignoreCase = true) || location.startsWith("http://", ignoreCase = true)) {
-            return location
+            return ensureHttps(location)
         }
-        val scheme = baseUrl.substringBefore("://")
+        val scheme = "https"
         val authority = baseUrl.substringAfter("://").substringBefore('/')
         return if (location.startsWith("/")) {
             "$scheme://$authority$location"

@@ -33,36 +33,45 @@ class FlmsFreeSource(
     private val fileUrlRegex = Regex("""file:\s*["'](https?://[^"']+)["']""")
     private val packedJsRegex = Regex("""eval\(function\(p,a,c,k,e,d\).+?\}\('(.+?)',(\d+),(\d+),'(.+?)'\.split\('\|'\)""")
 
+    private fun ensureHttps(url: String): String {
+        return if (url.startsWith("http://", ignoreCase = true)) {
+            url.replaceFirst("http://", "https://", ignoreCase = true)
+        } else {
+            url
+        }
+    }
+
     override suspend fun search(query: CatalogQuery): CatalogPage {
         val keyword = query.text?.trim().orEmpty()
 
         if (keyword.startsWith("https://", ignoreCase = true) || keyword.startsWith("http://", ignoreCase = true)) {
-            val response = client.get(keyword, defaultHeaders(keyword))
+            val secureKeyword = ensureHttps(keyword)
+            val response = client.get(secureKeyword, defaultHeaders(secureKeyword))
             check(response.isSuccessful) { "Direct URL search request failed with HTTP ${response.statusCode}" }
             val metadataList = PageMetadataExtractor.extract(
                 html = response.body,
                 fallbackKind = query.kind ?: MediaKind.MOVIE,
-                fallbackPageUrl = keyword
+                fallbackPageUrl = secureKeyword
             )
             val items = metadataList.map { meta ->
                 CatalogItem(
-                    id = meta.pageUrl ?: keyword,
+                    id = ensureHttps(meta.pageUrl ?: secureKeyword),
                     sourceId = id,
                     title = meta.title,
                     kind = meta.kind,
                     description = meta.description,
                     releaseYear = meta.releaseYear,
-                    posterUrl = meta.posterUrl,
+                    posterUrl = meta.posterUrl?.let(::ensureHttps),
                     genres = meta.genres
                 )
             }.ifEmpty {
                 listOf(
                     CatalogItem(
-                        id = keyword,
+                        id = secureKeyword,
                         sourceId = id,
                         title = "Enlace Directo",
                         kind = query.kind ?: MediaKind.MOVIE,
-                        description = keyword
+                        description = secureKeyword
                     )
                 )
             }
@@ -277,7 +286,7 @@ class FlmsFreeSource(
         return null
     }
 
-    private fun cleanUrl(raw: String): String = raw.replace("\\/", "/").trim()
+    private fun cleanUrl(raw: String): String = ensureHttps(raw.replace("\\/", "/").trim())
 
     private fun unpackJs(html: String): String {
         val match = packedJsRegex.find(html) ?: return ""
