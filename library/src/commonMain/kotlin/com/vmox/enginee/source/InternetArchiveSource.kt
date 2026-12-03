@@ -33,16 +33,16 @@ class InternetArchiveSource(
 
     override suspend fun search(query: CatalogQuery): CatalogPage {
         val text = query.text?.trim().orEmpty()
-        val mediaFilter = when (query.kind) {
-            MediaKind.MOVIE -> " AND mediatype:movies"
-            MediaKind.SERIES -> " AND mediatype:movies"
-            null -> " AND mediatype:movies"
+        if (query.kind == MediaKind.SERIES) {
+            return CatalogPage(emptyList(), query.page, false)
         }
-        val searchTerm = if (text.isBlank()) "collection:feature_films$mediaFilter"
-            else "collection:feature_films$mediaFilter AND title:\"$text\""
+        val mediaFilter = " AND mediatype:movies"
+        val safeText = text.replace("\\", " ").replace("\"", " ")
+        val searchTerm = if (safeText.isBlank()) "collection:feature_films$mediaFilter"
+            else "collection:feature_films$mediaFilter AND title:\"$safeText\""
         val url = "https://archive.org/advancedsearch.php?q=${encode(searchTerm)}" +
-            "&fl[]=identifier,title,description,year&rows=${query.pageSize}" +
-            "&page=${query.page}&output=json"
+            "&fl[]=identifier&fl[]=title&fl[]=description&fl[]=year" +
+            "&rows=${query.pageSize}&page=${query.page}&output=json"
         val response = client.get(url, mapOf("Accept" to "application/json"))
         check(response.isSuccessful) { "Internet Archive search failed: HTTP ${response.statusCode}" }
         val root = json.parseToJsonElement(response.body) as? JsonObject
