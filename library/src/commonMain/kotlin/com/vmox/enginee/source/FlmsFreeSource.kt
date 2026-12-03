@@ -35,6 +35,40 @@ class FlmsFreeSource(
 
     override suspend fun search(query: CatalogQuery): CatalogPage {
         val keyword = query.text?.trim().orEmpty()
+
+        if (keyword.startsWith("https://", ignoreCase = true) || keyword.startsWith("http://", ignoreCase = true)) {
+            val response = client.get(keyword, defaultHeaders(keyword))
+            if (!response.isSuccessful) return CatalogPage(emptyList(), query.page, false)
+            val metadataList = PageMetadataExtractor.extract(
+                html = response.body,
+                fallbackKind = query.kind ?: MediaKind.MOVIE,
+                fallbackPageUrl = keyword
+            )
+            val items = metadataList.map { meta ->
+                CatalogItem(
+                    id = meta.pageUrl ?: keyword,
+                    sourceId = id,
+                    title = meta.title,
+                    kind = meta.kind,
+                    description = meta.description,
+                    releaseYear = meta.releaseYear,
+                    posterUrl = meta.posterUrl,
+                    genres = meta.genres
+                )
+            }.ifEmpty {
+                listOf(
+                    CatalogItem(
+                        id = keyword,
+                        sourceId = id,
+                        title = "Enlace Directo",
+                        kind = query.kind ?: MediaKind.MOVIE,
+                        description = keyword
+                    )
+                )
+            }
+            return CatalogPage(items, query.page, false)
+        }
+
         val searchUrl = if (keyword.isBlank()) {
             "$BASE_URL/es/movies"
         } else {

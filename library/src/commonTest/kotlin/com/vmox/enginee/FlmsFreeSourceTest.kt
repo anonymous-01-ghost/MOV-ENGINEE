@@ -69,6 +69,33 @@ class FlmsFreeSourceTest {
         assertEquals("application/x-mpegURL", asset.mimeType)
     }
 
+    @Test
+    fun searchHandlesDirectUrlInput() = runTest {
+        val detailPageUrl = "https://ww1.123flmsfree.com/es/detail/drama/iIEC2maxVJiMixTXmzs02-Lucifer-Season-6/1"
+        val transport = FakeFlmsTransport(
+            mapOf(
+                detailPageUrl to ProviderHttpResponse(
+                    200,
+                    emptyMap(),
+                    """
+                    <html>
+                    <head><title>Lucifer Season 6</title></head>
+                    <body><h1>Lucifer</h1></body>
+                    </html>
+                    """.trimIndent()
+                )
+            )
+        )
+        val client = SafeProviderClient(
+            transport = transport,
+            policy = ProviderRequestPolicy(setOf("ww1.123flmsfree.com"))
+        )
+        val source = FlmsFreeSource(client = client)
+        val page = source.search(com.vmox.enginee.model.CatalogQuery(text = detailPageUrl))
+        assertEquals(1, page.items.size)
+        assertEquals(detailPageUrl, page.items[0].id)
+    }
+
     private class FakeFlmsTransport(
         private val responses: Map<String, ProviderHttpResponse>
     ) : ProviderHttpTransport {
