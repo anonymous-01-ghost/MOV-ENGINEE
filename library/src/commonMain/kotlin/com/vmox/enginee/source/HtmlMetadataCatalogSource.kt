@@ -58,12 +58,11 @@ class HtmlMetadataCatalogSource(
             .distinctBy(CatalogItem::id)
             .toList()
 
-        val offset = (query.page - 1) * query.pageSize
-        val pageItems = extracted.drop(offset).take(query.pageSize)
+        val pageItems = extracted.take(query.pageSize)
         return CatalogPage(
             items = pageItems,
             page = query.page,
-            hasMore = extracted.size > offset + pageItems.size
+            hasMore = extracted.size > pageItems.size
         )
     }
 
