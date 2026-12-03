@@ -9,8 +9,6 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
 
 /**
  * Extracts structured movie and series metadata from provider-authorized HTML pages.
@@ -27,7 +25,7 @@ object PageMetadataExtractor {
     private val scriptTagRegex = Regex("(?is)<script\\b([^>]*)>(.*?)</script\\s*>")
     private val titleTagRegex = Regex("(?is)<title\\b[^>]*>(.*?)</title\\s*>")
     private val attributeRegex = Regex(
-        """([a-zA-Z_:][-a-zA-Z0-9_:.]*)\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))"""
+        """([a-zA-Z_:][-a-zA-Z0-9_:.]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))"""
     )
     private val yearRegex = Regex("\\b(18[89]\\d|19\\d{2}|20\\d{2}|21\\d{2})\\b")
 
@@ -161,11 +159,11 @@ object PageMetadataExtractor {
         val title = obj["name"].asText()
             ?: obj["headline"].asText()
             ?: return null
-        val pageUrl = (
-            obj["url"].asText()
-                ?: obj["@id"].asText()
-                ?: fallbackPageUrl
-            )?.httpsUrl()
+        val pageUrl = listOf(
+            obj["url"].asText(),
+            obj["@id"].asText(),
+            fallbackPageUrl
+        ).firstNotNullOfOrNull { it?.httpsUrl() }
         val image = obj["image"].asImageUrl()?.httpsUrl()
         val genres = obj["genre"].asStringList()
             .map(::cleanText)
@@ -272,7 +270,7 @@ object PageMetadataExtractor {
             ?.takeIf { it in 1888..3000 }
 
     private fun String.httpsUrl(): String? =
-        takeIf { startsWith("https://", ignoreCase = true) && none(Char::isWhitespace) }
+        takeIf { startsWith("https://", ignoreCase = true) && none { it.isWhitespace() } }
 
     private fun cleanText(value: String): String =
         decodeEntities(value.replace(Regex("(?is)<[^>]+>"), " "))
