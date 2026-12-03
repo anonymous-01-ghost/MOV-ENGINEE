@@ -93,3 +93,20 @@ jobs:
 
           echo "JitPack Android POM resolved successfully."
           cat "$RUNNER_TEMP/mov-enginee-jitpack-android.pom"
+
+          AAR_URL="https://jitpack.io/$GROUP_PATH/$ARTIFACT_ID/$VERSION/$ARTIFACT_ID-$VERSION.aar"
+          echo "Checking JitPack Android AAR: $AAR_URL"
+
+          if ! curl --fail --show-error --location \
+            --connect-timeout 20 --max-time 60 \
+            --retry 60 --retry-delay 15 --retry-all-errors --retry-max-time 1000 \
+            "$AAR_URL" --output "$RUNNER_TEMP/mov-enginee-jitpack-android.aar"; then
+            echo "JitPack did not serve the Android AAR. Build log:"
+            curl --silent --show-error --location --max-time 30 \
+              "https://jitpack.io/$GROUP_PATH/$VERSION/build.log" || true
+            exit 1
+          fi
+
+          test -s "$RUNNER_TEMP/mov-enginee-jitpack-android.aar"
+          unzip -t "$RUNNER_TEMP/mov-enginee-jitpack-android.aar"
+          echo "JitPack Android AAR downloaded and ZIP integrity verified."
