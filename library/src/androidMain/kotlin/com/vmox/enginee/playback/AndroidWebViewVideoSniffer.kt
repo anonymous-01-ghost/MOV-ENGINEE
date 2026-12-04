@@ -123,3 +123,10 @@ class AndroidWebViewVideoSniffer(
         return lower.contains(".m3u8") || lower.contains(".mp4") || lower.contains("/hls/") || lower.contains("master.m3u8") || lower.contains("index.m3u8")
     }
 }
+
+/** Factory helper for Android hosts to easily instantiate the WebView video sniffer. */
+object AndroidPlaybackFactory {
+    fun createSniffer(context: Context, sourceId: String = "123moviesfree", timeoutMs: Long = 15_000): PlaybackResolver {
+        return AndroidWebViewVideoSniffer(context, sourceId, timeoutMs)
+    }
+}
