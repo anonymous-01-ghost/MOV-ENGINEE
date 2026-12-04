@@ -118,7 +118,8 @@ class FlmsFreeSource(
             val href = match.groupValues[1]
             val innerHtml = match.groupValues[2]
 
-            if (href.contains("/page/") || href.contains("/tag/") || href.contains("/genre/") ||
+            if (href.contains("/search") || href.contains("?s=") || href.contains("keyword=") ||
+                href.contains("/page/") || href.contains("/tag/") || href.contains("/genre/") ||
                 href.contains("/country/") || href.contains("/login") || href.contains("/register") ||
                 href.endsWith(".css") || href.endsWith(".js") || href.startsWith("#") || href.startsWith("javascript:")) {
                 return@forEach
@@ -143,11 +144,12 @@ class FlmsFreeSource(
                 .trim()
 
             if (cleanTitle.isNotBlank() && cleanTitle.length > 1 &&
+                !cleanTitle.contains("Search Results", ignoreCase = true) &&
+                !cleanTitle.contains("Search Result", ignoreCase = true) &&
                 !cleanTitle.equals("Home", true) &&
                 !cleanTitle.equals("Movies", true) &&
                 !cleanTitle.equals("Series", true) &&
                 !cleanTitle.equals("Search", true) &&
-                !cleanTitle.startsWith("Search results", true) &&
                 !extracted.any { it.id == fullUrl }) {
 
                 val srcRegex = Regex("""(?:src|data-src)=["'](https?://[^"']+)["']""")
